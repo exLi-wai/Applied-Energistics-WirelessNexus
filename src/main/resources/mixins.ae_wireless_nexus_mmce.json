@@ -1,10 +1,11 @@
 {
   "required": false,
-  "minVersion": "0.8.5",
+  "minVersion": "0.8.7",
   "package": "com.lw.ae_wireless_nexus.mixin.mmce",
+  "plugin": "com.lw.ae_wireless_nexus.mixin.MixinConfigPlugin",
   "refmap": "mixins.ae_wireless_nexus.refmap.json",
   "target": "@env(DEFAULT)",
-  "compatibilityLevel": "JAVA_8",
+  "compatibilityLevel": "JAVA_25",
   "mixins": [
     "MixinMEMachineComponent",
     "MixinItemBlockMEMachineComponent"
