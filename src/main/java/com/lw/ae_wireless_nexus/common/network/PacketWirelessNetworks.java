@@ -1,7 +1,6 @@
 package com.lw.ae_wireless_nexus.common.network;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import io.netty.buffer.ByteBuf;
@@ -14,6 +13,7 @@ import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 import com.lw.ae_wireless_nexus.network.WirelessNetworkRecord;
+import com.lw.ae_wireless_nexus.network.WirelessNetworkNames;
 import com.lw.ae_wireless_nexus.network.WirelessNetworkService;
 
 public final class PacketWirelessNetworks implements IMessage {
@@ -31,7 +31,8 @@ public final class PacketWirelessNetworks implements IMessage {
         int size = Math.min(64, packet.readVarInt());
         entries = new ArrayList<Entry>(size);
         for (int i = 0; i < size; i++) {
-            entries.add(new Entry(new UUID(packet.readLong(), packet.readLong()), packet.readString(32), packet.readVarInt(), packet.readVarInt()));
+            entries.add(new Entry(new UUID(packet.readLong(), packet.readLong()),
+                packet.readString(WirelessNetworkNames.MAX_UTF16_LENGTH), packet.readVarInt(), packet.readVarInt()));
         }
     }
     @Override

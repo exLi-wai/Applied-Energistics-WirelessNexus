@@ -7,6 +7,9 @@
   "compatibilityLevel": "JAVA_8",
   "mixins": [
     "MixinGrid",
-    "MixinPathGridCache"
+    "MixinGridConnection",
+    "MixinAENetworkPowerTile",
+    "MixinPathGridCache",
+    "MixinTileController"
   ]
 }

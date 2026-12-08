@@ -1,6 +1,7 @@
 package com.lw.ae_wireless_nexus.network;
 
 import java.util.UUID;
+import com.lw.ae_wireless_nexus.config.WirelessConfig;
 import net.minecraft.nbt.NBTTagCompound;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -33,5 +34,23 @@ public class WirelessNetworkRecordTest {
         NBTTagCompound tag = new NBTTagCompound();
         tag.setString("Id", "invalid");
         assertNull(WirelessNetworkRecord.readFromNBT(tag));
+    }
+
+    @Test
+    public void historicalNamesAreLimitedWhenLoadedFromNbt() {
+        int oldLimit = WirelessConfig.maxNetworkNameLength;
+        try {
+            WirelessConfig.maxNetworkNameLength = 64;
+            NBTTagCompound tag = new NBTTagCompound();
+            tag.setString("Id", UUID.randomUUID().toString());
+            StringBuilder name = new StringBuilder();
+            for (int i = 0; i < 100; i++) name.append('a');
+            tag.setString("Name", name.toString());
+            WirelessNetworkRecord restored = WirelessNetworkRecord.readFromNBT(tag);
+            assertNotNull(restored);
+            assertEquals(WirelessNetworkNames.MAX_LENGTH, restored.getName().length());
+        } finally {
+            WirelessConfig.maxNetworkNameLength = oldLimit;
+        }
     }
 }

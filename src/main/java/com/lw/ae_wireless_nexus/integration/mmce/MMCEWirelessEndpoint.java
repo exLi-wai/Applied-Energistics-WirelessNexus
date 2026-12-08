@@ -4,7 +4,6 @@ import java.util.UUID;
 
 import appeng.api.AEApi;
 import appeng.api.exceptions.FailedConnectionException;
-import appeng.api.networking.GridFlags;
 import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridNode;
 import appeng.me.helpers.AENetworkProxy;
@@ -14,6 +13,7 @@ import com.lw.ae_wireless_nexus.api.WirelessEndpointState;
 import com.lw.ae_wireless_nexus.api.WirelessLocation;
 import com.lw.ae_wireless_nexus.config.WirelessConfig;
 import com.lw.ae_wireless_nexus.network.WirelessLeaseStatus;
+import com.lw.ae_wireless_nexus.network.WirelessGridConnections;
 import com.lw.ae_wireless_nexus.network.WirelessNetworkService;
 import com.lw.ae_wireless_nexus.network.WirelessRuntimeEndpoint;
 import com.lw.ae_wireless_nexus.tile.TileWirelessController;
@@ -69,11 +69,7 @@ public final class MMCEWirelessEndpoint implements WirelessRuntimeEndpoint {
 
     @Override
     public int getRequestedWirelessChannels() {
-        IGridNode node = getWirelessGridNode();
-        int minimum = getChannelUsage(null, node);
-        requestedChannels = remoteConnection == null
-            ? Math.max(requestedChannels, minimum)
-            : getChannelUsage(remoteConnection, node);
+        requestedChannels = WirelessGridConnections.getRequestedChannels(getWirelessGridNode(), remoteConnection);
         return requestedChannels;
     }
 
@@ -109,6 +105,9 @@ public final class MMCEWirelessEndpoint implements WirelessRuntimeEndpoint {
     }
 
     @Override
+    public IGridConnection getWirelessConnection() { return remoteConnection; }
+
+    @Override
     public boolean isWirelessEndpointValid() {
         return isSupported(tile) && getWirelessEndpointWorld() != null
             && !getWirelessEndpointWorld().isRemote && !tile.isInvalid();
@@ -128,7 +127,7 @@ public final class MMCEWirelessEndpoint implements WirelessRuntimeEndpoint {
         }
         IGridNode node = getWirelessGridNode();
         if (node != null && bindingPlayerId >= 0) node.setPlayerID(bindingPlayerId);
-        requestedChannels = getChannelUsage(null, node);
+        requestedChannels = WirelessGridConnections.getRequestedChannels(node, null);
         leaseStatus = WirelessLeaseStatus.CONNECTING;
         tile.markDirty();
     }
@@ -157,13 +156,19 @@ public final class MMCEWirelessEndpoint implements WirelessRuntimeEndpoint {
             destroyRemoteConnection();
             return;
         }
-        if (remoteConnection != null) {
+        IGridNode source = getWirelessGridNode();
+        IGridNode target = controller.getProxy() == null ? null : controller.getProxy().getNode();
+        if (!WirelessGridConnections.canConnect(source, controller)) {
+            destroyRemoteConnection();
+            leaseStatus = WirelessLeaseStatus.CONNECTING;
+            return;
+        }
+        if (WirelessGridConnections.isConnected(remoteConnection, source, target)) {
             leaseStatus = WirelessLeaseStatus.CONNECTED;
             return;
         }
+        destroyRemoteConnection();
         try {
-            IGridNode source = getWirelessGridNode();
-            IGridNode target = controller.getProxy().getNode();
             if (source != null && target != null) {
                 if (bindingPlayerId >= 0) source.setPlayerID(bindingPlayerId);
                 remoteConnection = AEApi.instance().grid().createGridConnection(source, target);
@@ -210,21 +215,7 @@ public final class MMCEWirelessEndpoint implements WirelessRuntimeEndpoint {
     }
 
     private void destroyRemoteConnection() {
-        if (remoteConnection != null) {
-            remoteConnection.destroy();
-            remoteConnection = null;
-        }
-    }
-
-    private static int getChannelUsage(IGridConnection connection, IGridNode node) {
-        if (node == null) return 0;
-        int minimum = node.hasFlag(GridFlags.REQUIRE_CHANNEL) ? 1 : 0;
-        int maximum;
-        if (node.hasFlag(GridFlags.CANNOT_CARRY)) maximum = minimum;
-        else maximum = node.hasFlag(GridFlags.DENSE_CAPACITY) ? 32 : 8;
-        int used = connection == null
-            ? minimum
-            : Math.max(minimum, connection.getUsedChannels());
-        return Math.max(0, Math.min(maximum, used));
+        WirelessGridConnections.destroy(remoteConnection);
+        remoteConnection = null;
     }
 }

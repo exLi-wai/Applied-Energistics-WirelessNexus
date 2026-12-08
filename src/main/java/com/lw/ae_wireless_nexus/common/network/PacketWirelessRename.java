@@ -1,6 +1,8 @@
 package com.lw.ae_wireless_nexus.common.network;
 
 import com.lw.ae_wireless_nexus.common.gui.GuiHandler;
+import com.lw.ae_wireless_nexus.network.WirelessEndpointGuiService;
+import com.lw.ae_wireless_nexus.network.WirelessNetworkNames;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.network.PacketBuffer;
@@ -26,12 +28,14 @@ public final class PacketWirelessRename implements IMessage {
     @Override
     public void fromBytes(ByteBuf buffer) {
         position = new BlockPos(buffer.readInt(), buffer.readInt(), buffer.readInt());
-        name = new PacketBuffer(buffer).readString(64);
+        name = new PacketBuffer(buffer).readString(WirelessNetworkNames.MAX_UTF16_LENGTH);
     }
     @Override
     public void toBytes(ByteBuf buffer) {
         buffer.writeInt(position.getX()); buffer.writeInt(position.getY()); buffer.writeInt(position.getZ());
-        new PacketBuffer(buffer).writeString(name == null ? "" : name.substring(0, Math.min(64, name.length())));
+        String value = name == null ? "" : name;
+        int length = Math.min(WirelessNetworkNames.MAX_LENGTH, value.codePointCount(0, value.length()));
+        new PacketBuffer(buffer).writeString(value.substring(0, value.offsetByCodePoints(0, length)));
     }
     public static final class Handler implements IMessageHandler<PacketWirelessRename, IMessage> {
 
@@ -39,7 +43,9 @@ public final class PacketWirelessRename implements IMessage {
         public IMessage onMessage(final PacketWirelessRename message, final MessageContext context) {
             final EntityPlayerMP player = context.getServerHandler().player;
             player.getServerWorld().addScheduledTask(() -> {
-                if (message.position == null || player.getDistanceSq(message.position) > 64.0D) return;
+                if (message.position == null
+                    || player.getDistanceSq(message.position) > WirelessEndpointGuiService.MAX_DISTANCE_SQ
+                    || !player.world.isBlockLoaded(message.position)) return;
                 TileEntity tile = player.world.getTileEntity(message.position);
                 if (tile instanceof TileWirelessController) {
                     WirelessNetworkService.setNetworkName((TileWirelessController) tile, message.name, player);

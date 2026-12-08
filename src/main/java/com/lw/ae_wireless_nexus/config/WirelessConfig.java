@@ -2,6 +2,7 @@ package com.lw.ae_wireless_nexus.config;
 
 import net.minecraftforge.common.config.Config;
 import com.lw.ae_wireless_nexus.Tags;
+import com.lw.ae_wireless_nexus.network.WirelessNetworkNames;
 
 @Config(modid = Tags.MOD_ID, name = "ae_wireless_nexus")
 public final class WirelessConfig {
@@ -11,7 +12,7 @@ public final class WirelessConfig {
     public static int channelsPerExposedFace = 32;
 
     @Config.Comment("Maximum accepted wireless network name length")
-    @Config.RangeInt(min = 1, max = 64)
+    @Config.RangeInt(min = 1, max = WirelessNetworkNames.MAX_LENGTH)
     public static int maxNetworkNameLength = 32;
 
     @Config.Comment("Maximum connector priority")

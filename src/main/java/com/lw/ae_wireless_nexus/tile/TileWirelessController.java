@@ -12,6 +12,7 @@ import com.lw.ae_wireless_nexus.network.WirelessNetworkService;
 public class TileWirelessController extends TileController {
 
     private UUID networkId = UUID.randomUUID();
+    private String lastLoggedGridState;
 
     public UUID getNetworkId() {
         return networkId;
@@ -36,7 +37,6 @@ public class TileWirelessController extends TileController {
     @Override
     public void onNeighborChange(boolean force) {
         super.onNeighborChange(force);
-        WirelessNetworkService.onControllerChanged(this);
         refreshVisualState();
         logGridState("neighbor");
     }
@@ -49,14 +49,22 @@ public class TileWirelessController extends TileController {
 
     private void logGridState(String reason) {
         try {
+            boolean hasNode = getProxy().getNode() != null;
+            Object controllerState = getProxy().getPath().getControllerState();
+            boolean powered = getProxy().getEnergy().isNetworkPowered();
+            String state = "node=" + hasNode + ", state=" + controllerState + ", powered=" + powered;
+            if (state.equals(lastLoggedGridState)) return;
+            lastLoggedGridState = state;
             ae_wireless_nexus.LOGGER.info(
                 "Wireless controller {} {}: node={}, state={}, powered={}",
                 getNetworkId(),
                 reason,
-                getProxy().getNode() != null,
-                getProxy().getPath().getControllerState(),
-                getProxy().getEnergy().isNetworkPowered());
+                hasNode,
+                controllerState,
+                powered);
         } catch (GridAccessException ignored) {
+            if ("unavailable".equals(lastLoggedGridState)) return;
+            lastLoggedGridState = "unavailable";
             ae_wireless_nexus.LOGGER.info(
                 "Wireless controller {} {}: AE2 grid unavailable",
                 getNetworkId(),
@@ -68,12 +76,6 @@ public class TileWirelessController extends TileController {
     public void invalidate() {
         WirelessNetworkService.onControllerRemoved(this);
         super.invalidate();
-    }
-
-    @Override
-    public void onChunkUnload() {
-        WirelessNetworkService.onControllerUnloaded(this);
-        super.onChunkUnload();
     }
 
     @Override

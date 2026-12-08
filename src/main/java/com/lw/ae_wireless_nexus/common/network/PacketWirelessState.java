@@ -13,6 +13,7 @@ import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 import com.lw.ae_wireless_nexus.network.WirelessNetworkRecord;
+import com.lw.ae_wireless_nexus.network.WirelessNetworkNames;
 import com.lw.ae_wireless_nexus.network.WirelessNetworkService;
 import com.lw.ae_wireless_nexus.tile.TileWirelessConnector;
 import com.lw.ae_wireless_nexus.tile.TileWirelessController;
@@ -67,7 +68,7 @@ public final class PacketWirelessState implements IMessage {
                 p.readLong()
         ) : null;
         state = new State(
-                gui, pos, id, p.readString(64),
+                gui, pos, id, p.readString(WirelessNetworkNames.MAX_UTF16_LENGTH),
                 p.readVarInt(),
                 p.readVarInt(),
                 p.readVarInt(),

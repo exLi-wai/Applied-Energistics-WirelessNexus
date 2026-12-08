@@ -10,7 +10,6 @@ import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 import com.lw.ae_wireless_nexus.tile.TileWirelessConnector;
-import com.lw.ae_wireless_nexus.network.WirelessEndpointLookup;
 import com.lw.ae_wireless_nexus.network.WirelessNetworkService;
 import com.lw.ae_wireless_nexus.network.WirelessRuntimeEndpoint;
 import com.lw.ae_wireless_nexus.network.WirelessEndpointGuiService;
@@ -42,10 +41,10 @@ public final class PacketWirelessPriority implements IMessage {
             final EntityPlayerMP player = context.getServerHandler().player;
             player.getServerWorld().addScheduledTask(() -> {
                 if (message.position == null) return;
-                TileEntity tile = player.world.getTileEntity(message.position);
                 WirelessRuntimeEndpoint connector = WirelessEndpointGuiService.findAccessible(
                     player, player.world, message.position);
                 if (connector != null) {
+                    TileEntity tile = player.world.getTileEntity(message.position);
                     if (WirelessNetworkService.canModifyEndpoint(connector, player)) {
                         connector.setWirelessPriority(message.priority);
                         WirelessNetworkService.registerEndpoint(connector);

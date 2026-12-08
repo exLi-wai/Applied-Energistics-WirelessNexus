@@ -10,10 +10,15 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import appeng.api.networking.IGridHost;
 import appeng.api.networking.IMachineSet;
+import appeng.api.networking.IGrid;
+import appeng.api.networking.events.MENetworkBootingStatusChange;
+import appeng.api.networking.events.MENetworkEvent;
 import appeng.me.Grid;
 import appeng.me.MachineSet;
 import appeng.tile.networking.TileController;
 import com.lw.ae_wireless_nexus.tile.TileWirelessController;
+import com.lw.ae_wireless_nexus.network.WirelessNetworkService;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = Grid.class, remap = false)
 public abstract class MixinGrid {
@@ -29,8 +34,26 @@ public abstract class MixinGrid {
         MachineSet wireless = machines.get(TileWirelessController.class);
         if (wireless == null || wireless.isEmpty()) return;
         if (!(cir.getReturnValue() instanceof MachineSet)) return;
-        MachineSet controllers = (MachineSet) cir.getReturnValue();
+        // Grid owns the returned type index; merge into a detached snapshot.
+        MachineSet controllers = (MachineSet) ((MachineSet) cir.getReturnValue()).clone();
         controllers.addAll(wireless);
         cir.setReturnValue(controllers);
+    }
+
+    @Inject(method = "add", at = @At("RETURN"), remap = false)
+    private void aeWirelessNexus$nodeAdded(appeng.me.GridNode node, CallbackInfo ci) {
+        WirelessNetworkService.onGridNodeChanged(node);
+    }
+
+    @Inject(method = "remove", at = @At("RETURN"), remap = false)
+    private void aeWirelessNexus$nodeRemoved(appeng.me.GridNode node, CallbackInfo ci) {
+        WirelessNetworkService.onGridNodeChanged(node);
+    }
+
+    @Inject(method = "postEvent", at = @At("RETURN"), remap = false)
+    private void aeWirelessNexus$pathStatusChanged(MENetworkEvent event, CallbackInfoReturnable<MENetworkEvent> cir) {
+        if (event instanceof MENetworkBootingStatusChange) {
+            WirelessNetworkService.onGridPathChanged((IGrid) (Object) this);
+        }
     }
 }

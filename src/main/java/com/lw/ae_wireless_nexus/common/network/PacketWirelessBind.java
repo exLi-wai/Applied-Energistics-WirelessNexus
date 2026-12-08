@@ -12,7 +12,6 @@ import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 import com.lw.ae_wireless_nexus.network.WirelessNetworkService;
 import com.lw.ae_wireless_nexus.tile.TileWirelessConnector;
-import com.lw.ae_wireless_nexus.network.WirelessEndpointLookup;
 import com.lw.ae_wireless_nexus.network.WirelessRuntimeEndpoint;
 import com.lw.ae_wireless_nexus.network.WirelessEndpointGuiService;
 
@@ -48,10 +47,10 @@ public final class PacketWirelessBind implements IMessage {
             final EntityPlayerMP player = context.getServerHandler().player;
             player.getServerWorld().addScheduledTask(() -> {
                 if (message.connectorPos == null || message.networkId == null) return;
-                TileEntity tile = player.world.getTileEntity(message.connectorPos);
                 WirelessRuntimeEndpoint endpoint = WirelessEndpointGuiService.findAccessible(
                     player, player.world, message.connectorPos);
                 if (endpoint != null) {
+                    TileEntity tile = player.world.getTileEntity(message.connectorPos);
                     WirelessNetworkService.bindEndpoint(endpoint, message.networkId, player);
                     int gui = tile instanceof TileWirelessConnector
                         ? GuiHandler.WIRELESS_CONNECTOR

@@ -24,7 +24,8 @@ public final class WirelessEndpointGuiService {
     public static WirelessRuntimeEndpoint findAccessible(EntityPlayer player, World world,
         BlockPos position) {
         if (player == null || world == null || position == null || world.isRemote
-            || player.world != world || player.getDistanceSq(position) > MAX_DISTANCE_SQ) return null;
+            || player.world != world || player.getDistanceSq(position) > MAX_DISTANCE_SQ
+            || !world.isBlockLoaded(position)) return null;
         WirelessRuntimeEndpoint endpoint = WirelessEndpointLookup.find(world.getTileEntity(position));
         if (!matchesLocation(endpoint, world, position) || !endpoint.isWirelessEndpointValid()) return null;
         return endpoint.getWirelessNetworkId() == null
