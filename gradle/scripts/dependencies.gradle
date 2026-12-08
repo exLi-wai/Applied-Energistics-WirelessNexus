@@ -20,15 +20,23 @@ repositories {
             includeGroup 'com.github.FormlessDragon'
         }
     }
+    maven {
+        url = 'https://maven.blamejared.com'
+        name = 'BlameJared Maven'
+    }
     mavenCentral()
     mavenLocal()
 }
+
+// JUnit tests use Minecraft classes as well as the mod's own classes.
+mcpForge.addModdingDependenciesTo(sourceSets.test)
 
 dependencies {
     implementation 'com.cleanroommc:cleanmix:0.7.4'
 
     modImplementation 'com.github.FormlessDragon:Applied-Energistics-2-Supergiant:v1.1.0'
-    modImplementation 'curse.maven:mmce-817377:6945422'
     modImplementation 'curse.maven:baubles-227083:2518667'
-    modRuntimeOnly 'curse.maven:RandomComplement-1198138:8700149'
+    modImplementation 'curse.maven:had-enough-items-557549:9093136'
+    modRuntimeOnly 'CraftTweaker2:CraftTweaker2-MC1120-Main:1.12-4.1.20.711'
+    modRuntimeOnly 'curse.maven:mmce-817377:7372951'
 }

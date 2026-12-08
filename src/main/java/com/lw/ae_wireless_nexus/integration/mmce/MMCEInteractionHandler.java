@@ -18,7 +18,6 @@ import net.minecraft.world.World;
 import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
-import net.minecraftforge.fml.common.gameevent.TickEvent;
 
 public final class MMCEInteractionHandler {
     public MMCEInteractionHandler() {}
@@ -51,14 +50,6 @@ public final class MMCEInteractionHandler {
                 position, networkId);
             notifyBindingSuccess(player, world, networkId);
         }
-    }
-
-    @SubscribeEvent
-    public void onWorldTick(TickEvent.WorldTickEvent event) {
-        if (!Mods.MMCE.isLoaded() || event.phase != TickEvent.Phase.END
-            || event.world.isRemote) return;
-        if (event.world.getTotalWorldTime() % 20L != 0L) return;
-        WirelessNetworkService.refreshRuntime(event.world);
     }
 
     private static void notifyBindingSuccess(EntityPlayer player, World world, UUID networkId) {

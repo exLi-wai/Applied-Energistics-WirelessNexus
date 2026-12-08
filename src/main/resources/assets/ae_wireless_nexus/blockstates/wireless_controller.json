@@ -6,7 +6,7 @@
         "type": "block"
       },
       "apply": {
-        "model": "ae_wireless_nexus:controller/controller_block_offline"
+        "model": "ae2:controller/controller_block_offline"
       }
     },
     {
@@ -15,7 +15,7 @@
         "type": "block"
       },
       "apply": {
-        "model": "ae_wireless_nexus:controller/controller_block_online"
+        "model": "ae2:controller/controller_block_online"
       }
     },
     {
@@ -24,7 +24,7 @@
         "type": "block"
       },
       "apply": {
-        "model": "ae_wireless_nexus:controller/controller_block_conflicted"
+        "model": "ae2:controller/controller_block_conflicted"
       }
     },
     {
@@ -33,7 +33,7 @@
         "type": "column_x"
       },
       "apply": {
-        "model": "ae_wireless_nexus:controller/controller_column_offline",
+        "model": "ae2:controller/controller_column_offline",
         "x": 90,
         "y": 90
       }
@@ -44,7 +44,7 @@
         "type": "column_y"
       },
       "apply": {
-        "model": "ae_wireless_nexus:controller/controller_column_offline"
+        "model": "ae2:controller/controller_column_offline"
       }
     },
     {
@@ -53,7 +53,7 @@
         "type": "column_z"
       },
       "apply": {
-        "model": "ae_wireless_nexus:controller/controller_column_offline",
+        "model": "ae2:controller/controller_column_offline",
         "x": 90
       }
     },
@@ -63,7 +63,7 @@
         "type": "column_x"
       },
       "apply": {
-        "model": "ae_wireless_nexus:controller/controller_column_online",
+        "model": "ae2:controller/controller_column_online",
         "x": 90,
         "y": 90
       }
@@ -74,7 +74,7 @@
         "type": "column_y"
       },
       "apply": {
-        "model": "ae_wireless_nexus:controller/controller_column_online"
+        "model": "ae2:controller/controller_column_online"
       }
     },
     {
@@ -83,7 +83,7 @@
         "type": "column_z"
       },
       "apply": {
-        "model": "ae_wireless_nexus:controller/controller_column_online",
+        "model": "ae2:controller/controller_column_online",
         "x": 90
       }
     },
@@ -93,7 +93,7 @@
         "type": "column_x"
       },
       "apply": {
-        "model": "ae_wireless_nexus:controller/controller_column_conflicted",
+        "model": "ae2:controller/controller_column_conflicted",
         "x": 90,
         "y": 90
       }
@@ -104,7 +104,7 @@
         "type": "column_y"
       },
       "apply": {
-        "model": "ae_wireless_nexus:controller/controller_column_conflicted"
+        "model": "ae2:controller/controller_column_conflicted"
       }
     },
     {
@@ -113,7 +113,7 @@
         "type": "column_z"
       },
       "apply": {
-        "model": "ae_wireless_nexus:controller/controller_column_conflicted",
+        "model": "ae2:controller/controller_column_conflicted",
         "x": 90
       }
     },
@@ -123,7 +123,7 @@
         "type": "inside_a"
       },
       "apply": {
-        "model": "ae_wireless_nexus:controller/controller_inside_a"
+        "model": "ae2:controller/controller_inside_a"
       }
     },
     {
@@ -132,7 +132,7 @@
         "type": "inside_b"
       },
       "apply": {
-        "model": "ae_wireless_nexus:controller/controller_inside_b"
+        "model": "ae2:controller/controller_inside_b"
       }
     }
   ]

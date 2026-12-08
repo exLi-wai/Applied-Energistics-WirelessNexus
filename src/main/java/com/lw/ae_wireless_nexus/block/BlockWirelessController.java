@@ -1,9 +1,8 @@
 package com.lw.ae_wireless_nexus.block;
 
 import com.lw.ae_wireless_nexus.Tags;
-import appeng.block.networking.BlockController;
-import appeng.block.networking.BlockController.ControllerRenderType;
-import appeng.tile.networking.TileController;
+import ae2.block.networking.ControllerBlock;
+import ae2.tile.networking.TileController;
 import com.lw.ae_wireless_nexus.tile.TileWirelessController;
 import com.lw.ae_wireless_nexus.ae_wireless_nexus;
 import net.minecraft.block.Block;
@@ -20,13 +19,15 @@ import net.minecraft.world.IBlockAccess;
 import com.lw.ae_wireless_nexus.common.gui.GuiHandler;
 import com.lw.ae_wireless_nexus.network.WirelessNetworkToolBinding;
 
-public class BlockWirelessController extends BlockController {
+public class BlockWirelessController extends ControllerBlock {
+    @SuppressWarnings("unchecked")
     public BlockWirelessController() {
         super();
         setRegistryName(Tags.MOD_ID, "wireless_controller");
         setTranslationKey("ae_wireless_nexus.wireless_controller");
         setCreativeTab(ae_wireless_nexus.CREATIVE_TAB);
-        setTileEntity(TileWirelessController.class);
+        // ControllerBlock fixes its tile parameter to TileController; our tile is a subclass.
+        setTileEntity((Class<TileController>) (Class<?>) TileWirelessController.class);
     }
 
     @Override
@@ -50,7 +51,7 @@ public class BlockWirelessController extends BlockController {
     }
 
     private static boolean isController(IBlockAccess world, BlockPos pos) {
-        return world.getTileEntity(pos) instanceof TileController;
+        return world.getBlockState(pos).getBlock() instanceof ControllerBlock;
     }
 
     @Override
@@ -87,6 +88,9 @@ public class BlockWirelessController extends BlockController {
     public void neighborChanged(IBlockState state, World world, BlockPos pos,
         Block block, BlockPos fromPos) {
         super.neighborChanged(state, world, pos, block, fromPos);
+        if (world.getTileEntity(pos) instanceof TileWirelessController controller) {
+            controller.onControllerNeighborsChanged();
+        }
         if (world.isRemote) {
             world.markBlockRangeForRenderUpdate(pos.add(-1, -1, -1), pos.add(1, 1, 1));
         }

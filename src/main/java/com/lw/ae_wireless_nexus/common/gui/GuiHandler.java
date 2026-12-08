@@ -11,7 +11,6 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.math.BlockPos;
 import com.lw.ae_wireless_nexus.common.network.PacketWirelessState;
-import com.lw.ae_wireless_nexus.network.WirelessEndpointLookup;
 import com.lw.ae_wireless_nexus.network.WirelessEndpointGuiService;
 
 public final class GuiHandler implements IGuiHandler {

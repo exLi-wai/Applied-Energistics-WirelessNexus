@@ -33,6 +33,6 @@ public final class GuiAeTexturedButton extends GuiButton {
     }
 
     private static ResourceLocation texture(String name) {
-        return new ResourceLocation("ae_wireless_nexus", "textures/gui/sprites/" + name);
+        return new ResourceLocation("ae2", "textures/guis/sprites/" + name);
     }
 }

@@ -2,7 +2,7 @@ package com.lw.ae_wireless_nexus.block;
 
 import com.lw.ae_wireless_nexus.Tags;
 import net.minecraft.block.material.Material;
-import appeng.block.AEBaseTileBlock;
+import ae2.block.AEBaseTileBlock;
 import com.lw.ae_wireless_nexus.tile.TileWirelessConnector;
 import com.lw.ae_wireless_nexus.ae_wireless_nexus;
 import com.lw.ae_wireless_nexus.network.WirelessNetworkToolBinding;
@@ -18,7 +18,7 @@ import net.minecraft.world.World;
 
 import java.util.UUID;
 
-public class BlockWirelessConnector extends AEBaseTileBlock {
+public class BlockWirelessConnector extends AEBaseTileBlock<TileWirelessConnector> {
     public BlockWirelessConnector() {
         super(Material.IRON);
         setRegistryName(Tags.MOD_ID, "wireless_connector");

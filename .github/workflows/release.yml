@@ -10,8 +10,66 @@ permissions:
 
 jobs:
   release:
-    uses: FormlessDragon/.github/.github/workflows/release-mdg.yml@main
-    secrets: inherit
+    runs-on: ubuntu-latest
     permissions:
       contents: write
-      actions: write
+    env:
+      GRADLE_USER_HOME: ${{ github.workspace }}/.gradle
+      RELEASE_TAG: ${{ github.ref_name }}
+      CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v6
+        name: Set up Gradle
+      - name: Add permission
+        run: chmod +x ./gradlew
+      - name: Set release version
+        run: |
+          RELEASE_VERSION="${RELEASE_TAG#v}"
+          echo "RELEASE_VERSION=${RELEASE_VERSION}" >> "$GITHUB_ENV"
+          echo "Release tag: ${RELEASE_TAG}"
+          echo "Release version: ${RELEASE_VERSION}"
+      - name: Execute Gradle build
+        run: ./gradlew --build-cache build -x spotlessCheck -Pmod_version="${RELEASE_VERSION}"
+      - name: Build JitPack Maven repository
+        run: |
+          JITPACK_GROUP="com.github.${GITHUB_REPOSITORY_OWNER}"
+          JITPACK_ARTIFACT_ID="${GITHUB_REPOSITORY#*/}"
+          ./gradlew --build-cache --info --stacktrace \
+            -Ppublish_to_jitpack=true \
+            -Pjitpack_group="${JITPACK_GROUP}" \
+            -Pjitpack_artifact_id="${JITPACK_ARTIFACT_ID}" \
+            -Pjitpack_version="${RELEASE_TAG}" \
+            -Pmaven_scm_url="https://github.com/${GITHUB_REPOSITORY}" \
+            -Pmod_version="${RELEASE_VERSION}" \
+            -Pgenerate_sources_jar=true \
+            -Pgenerate_javadocs_jar=true \
+            clean publishMavenJavaPublicationToJitpackRepository -x test -x spotlessCheck
+      - name: Package JitPack Maven repository
+        run: |
+          cd build/jitpack-repository
+          zip -r "../jitpack-repository-${RELEASE_TAG}.zip" .
+      - name: Create GitHub release
+        run: gh release create "$RELEASE_TAG" build/libs/* "build/jitpack-repository-${RELEASE_TAG}.zip" --title "$RELEASE_TAG" --generate-notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish to CurseForge
+        if: env.CURSEFORGE_TOKEN != ''
+        run: |
+          changelog_file="${RUNNER_TEMP}/curseforge-changelog.md"
+          : > "${changelog_file}"
+          if gh release view "${RELEASE_TAG}" --json body --jq .body > "${changelog_file}"; then
+            echo "Changelog resolved from GitHub release ${RELEASE_TAG}."
+          else
+            echo "GitHub release ${RELEASE_TAG} not found; publishing without changelog." >&2
+          fi
+          ./gradlew --build-cache publishCurseForge -x spotlessCheck \
+            -Pmod_version="${RELEASE_VERSION}" \
+            "-Pcurseforge_changelog_file=${changelog_file}"

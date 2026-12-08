@@ -1,6 +1,6 @@
 package com.lw.ae_wireless_nexus.network;
 
-import appeng.api.networking.IGridNode;
+import ae2.api.networking.IGridNode;
 import com.lw.ae_wireless_nexus.api.IWirelessBindableEndpoint;
 import com.lw.ae_wireless_nexus.tile.TileWirelessController;
 import net.minecraft.world.World;

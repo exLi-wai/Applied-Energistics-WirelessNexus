@@ -15,6 +15,7 @@ import net.minecraftforge.fml.common.network.NetworkRegistry;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.fml.common.event.FMLServerStoppingEvent;
+import net.minecraftforge.fml.common.event.FMLServerStoppedEvent;
 import com.lw.ae_wireless_nexus.network.WirelessNetworkService;
 import com.lw.ae_wireless_nexus.misc.Mods;
 import com.lw.ae_wireless_nexus.integration.mmce.MMCEInteractionHandler;
@@ -25,7 +26,7 @@ import net.minecraftforge.common.MinecraftForge;
         Tags.MOD_ID,
         name = Tags.MOD_NAME,
         version = Tags.VERSION,
-    dependencies = "required-after:appliedenergistics2"
+    dependencies = "required-after:ae2"
 )
 public class ae_wireless_nexus {
 
@@ -56,6 +57,11 @@ public class ae_wireless_nexus {
 
     @Mod.EventHandler
     public void serverStopping(FMLServerStoppingEvent event) {
+        WirelessNetworkService.clearRuntime();
+    }
+
+    @Mod.EventHandler
+    public void serverStopped(FMLServerStoppedEvent event) {
         WirelessNetworkService.clearRuntime();
     }
 

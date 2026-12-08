@@ -25,11 +25,11 @@ import com.lw.ae_wireless_nexus.common.network.PacketWirelessUnbind;
 
 public final class GuiWireless extends GuiContainer {
     private static final ResourceLocation BACKGROUND =
-        new ResourceLocation("ae_wireless_nexus", "textures/guis/background.png");
+        new ResourceLocation("ae2", "textures/guis/background.png");
     private static final ResourceLocation SCROLLER =
-        new ResourceLocation("ae_wireless_nexus", "textures/gui/sprites/small_scroller.png");
+        new ResourceLocation("ae2", "textures/guis/sprites/small_scroller.png");
     private static final ResourceLocation SCROLLER_DISABLED =
-        new ResourceLocation("ae_wireless_nexus", "textures/gui/sprites/small_scroller_disabled.png");
+        new ResourceLocation("ae2", "textures/guis/sprites/small_scroller_disabled.png");
     private static final int BACKGROUND_TEXTURE_SIZE = 256;
     private static final int BACKGROUND_BORDER_SIZE = 2;
     private static final int PANEL_COLOR = 0xFF30383A;

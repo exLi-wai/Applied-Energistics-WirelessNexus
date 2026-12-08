@@ -2,22 +2,21 @@ package com.lw.ae_wireless_nexus.tile;
 
 import java.util.UUID;
 
-import appeng.api.AEApi;
-import appeng.api.exceptions.FailedConnectionException;
-import appeng.api.networking.GridFlags;
-import appeng.api.networking.IGridConnection;
-import appeng.api.networking.IGridNode;
-import appeng.api.util.AECableType;
-import appeng.api.util.AEPartLocation;
-import appeng.core.worlddata.WorldData;
-import appeng.me.helpers.AENetworkProxy;
-import appeng.tile.grid.AENetworkTile;
+import ae2.api.features.IPlayerRegistry;
+import ae2.api.networking.GridFlags;
+import ae2.api.networking.GridHelper;
+import ae2.api.networking.IGridConnection;
+import ae2.api.networking.IGridNode;
+import ae2.api.networking.IManagedGridNode;
+import ae2.api.util.AECableType;
+import ae2.tile.ServerTickingTile;
+import ae2.tile.grid.AENetworkedTile;
 import com.lw.ae_wireless_nexus.config.WirelessConfig;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.Container;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.ITickable;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumFacing;
 
 import com.lw.ae_wireless_nexus.ae_wireless_nexus;
 import com.lw.ae_wireless_nexus.api.IWirelessBindableEndpoint;
@@ -30,12 +29,13 @@ import com.lw.ae_wireless_nexus.common.network.PacketWirelessState;
 import com.lw.ae_wireless_nexus.network.WirelessLeaseStatus;
 import com.lw.ae_wireless_nexus.network.WirelessRuntimeEndpoint;
 import com.lw.ae_wireless_nexus.network.WirelessNetworkService;
+import com.lw.ae_wireless_nexus.registry.ModBlocks;
 import net.minecraft.util.text.ITextComponent;
 import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.World;
 
-public class TileWirelessConnector extends AENetworkTile
-    implements IWirelessBindableEndpoint, WirelessRuntimeEndpoint, ITickable {
+public class TileWirelessConnector extends AENetworkedTile
+    implements IWirelessBindableEndpoint, WirelessRuntimeEndpoint, ServerTickingTile {
 
     private UUID targetNetwork;
     private UUID bindingPlayer;
@@ -49,19 +49,34 @@ public class TileWirelessConnector extends AENetworkTile
     @Override
     public void onReady() {
         super.onReady();
+        if (bindingPlayer != null && world != null && !world.isRemote) {
+            int playerId = IPlayerRegistry.getMapping(world).getPlayerId(bindingPlayer);
+            if (bindingPlayerId != playerId) {
+                bindingPlayerId = playerId;
+                markDirty();
+            }
+        }
+        if (bindingPlayerId >= 0) {
+            getMainNode().setOwningPlayerId(bindingPlayerId);
+        }
         WirelessNetworkService.registerConnector(this);
     }
 
     @Override
-    protected AENetworkProxy createProxy() {
-        AENetworkProxy proxy = super.createProxy();
-        proxy.setFlags(GridFlags.DENSE_CAPACITY);
-        return proxy;
+    protected IManagedGridNode createMainNode() {
+        return super.createMainNode().setFlags(GridFlags.DENSE_CAPACITY);
     }
 
     @Override
-    public AECableType getCableConnectionType(AEPartLocation side) {
+    public AECableType getCableConnectionType(EnumFacing side) {
         return AECableType.SMART;
+    }
+
+    @Override
+    public ItemStack getItemFromTile() {
+        return ModBlocks.WIRELESS_CONNECTOR == null
+            ? ItemStack.EMPTY
+            : new ItemStack(ModBlocks.WIRELESS_CONNECTOR);
     }
 
     @Override
@@ -70,8 +85,9 @@ public class TileWirelessConnector extends AENetworkTile
     }
 
     public void bindToNetwork(UUID networkId) {
+        destroyRemoteConnection();
         targetNetwork = networkId;
-        leaseStatus = WirelessLeaseStatus.CONNECTING;
+        leaseStatus = networkId == null ? WirelessLeaseStatus.UNBOUND : WirelessLeaseStatus.CONNECTING;
         markDirty();
     }
 
@@ -79,17 +95,12 @@ public class TileWirelessConnector extends AENetworkTile
         destroyRemoteConnection();
         bindingPlayer = player;
 
-        EntityPlayer online = world == null || world.getMinecraftServer() == null
-            ? null
-            : world.getMinecraftServer().getPlayerList().getPlayerByUUID(player);
-
-        bindingPlayerId = online == null
-            ? -1
-            : WorldData.instance().playerData().getPlayerID(online.getGameProfile());
+        var registry = world == null ? null : IPlayerRegistry.getMapping(world);
+        bindingPlayerId = registry == null || player == null ? -1 : registry.getPlayerId(player);
 
         IGridNode node = getWirelessGridNode();
-        if (node != null && bindingPlayerId >= 0) {
-            node.setPlayerID(bindingPlayerId);
+        if (bindingPlayerId >= 0) {
+            getMainNode().setOwningPlayerId(bindingPlayerId);
         }
 
         requestedChannels = getMinimumRequestedChannels(node);
@@ -135,25 +146,30 @@ public class TileWirelessConnector extends AENetworkTile
             destroyRemoteConnection();
             return;
         }
+        IGridNode source = getWirelessGridNode();
+        IGridNode destination = target.getWirelessGridNode();
         if (remoteConnection != null) {
-            leaseStatus = WirelessLeaseStatus.CONNECTED;
-            return;
+            if (source != null && destination != null
+                && source.getConnections().contains(remoteConnection)
+                && destination.getConnections().contains(remoteConnection)) {
+                leaseStatus = WirelessLeaseStatus.CONNECTED;
+                return;
+            }
+            destroyRemoteConnection();
         }
 
         try {
-            IGridNode source = getWirelessGridNode();
-            IGridNode destination = target.getProxy().getNode();
             if (source != null && destination != null) {
                 if (bindingPlayerId >= 0) {
-                    source.setPlayerID(bindingPlayerId);
+                    getMainNode().setOwningPlayerId(bindingPlayerId);
                 }
 
-                remoteConnection = AEApi.instance().grid().createGridConnection(source, destination);
+                remoteConnection = GridHelper.createConnection(source, destination);
                 leaseStatus = WirelessLeaseStatus.CONNECTED;
             } else {
                 leaseStatus = WirelessLeaseStatus.CONNECTING;
             }
-        } catch (FailedConnectionException ex) {
+        } catch (IllegalStateException ex) {
             leaseStatus = WirelessLeaseStatus.CONNECTING;
             ae_wireless_nexus.LOGGER.debug(
                 "Wireless connector {} is waiting to reconnect",
@@ -169,8 +185,9 @@ public class TileWirelessConnector extends AENetworkTile
 
     private void destroyRemoteConnection() {
         if (remoteConnection != null) {
-            remoteConnection.destroy();
+            IGridConnection connection = remoteConnection;
             remoteConnection = null;
+            connection.destroy();
         }
     }
 
@@ -193,28 +210,29 @@ public class TileWirelessConnector extends AENetworkTile
     public int getRequestedWirelessChannels() {
         IGridNode node = getWirelessGridNode();
         if (node == null) {
-            requestedChannels = 0;
             return 0;
         }
 
         int minimum = getMinimumRequestedChannels(node);
-        int maximum = node.hasFlag(GridFlags.CANNOT_CARRY)
-            ? minimum
-            : node.hasFlag(GridFlags.DENSE_CAPACITY) ? 32 : 8;
+        int maximum = Math.max(minimum, node.getMaxChannels());
 
-        requestedChannels = remoteConnection == null
-            ? Math.max(requestedChannels, minimum)
+        int nextRequested = remoteConnection == null || !node.hasGridBooted()
+            ? Math.max(minimum, Math.min(maximum, requestedChannels))
             : Math.max(minimum, Math.min(maximum, remoteConnection.getUsedChannels()));
+        if (requestedChannels != nextRequested) {
+            requestedChannels = nextRequested;
+            markDirty();
+        }
         return requestedChannels;
     }
 
     private int getMinimumRequestedChannels(IGridNode node) {
-        return 0;
+        return node != null && node.hasFlag(GridFlags.REQUIRE_CHANNEL) ? 1 : 0;
     }
 
     @Override
     public IGridNode getWirelessGridNode() {
-        return getProxy() == null ? null : getProxy().getNode();
+        return getMainNode().getNode();
     }
 
     @Override
@@ -250,8 +268,10 @@ public class TileWirelessConnector extends AENetworkTile
     }
 
     @Override
-    public void readFromNBT(NBTTagCompound tag) {
-        super.readFromNBT(tag);
+    public void loadTag(NBTTagCompound tag) {
+        super.loadTag(tag);
+        targetNetwork = null;
+        bindingPlayer = null;
         if (tag.hasKey("WirelessTarget")) {
             try {
                 targetNetwork = UUID.fromString(tag.getString("WirelessTarget"));
@@ -268,9 +288,7 @@ public class TileWirelessConnector extends AENetworkTile
         bindingPlayerId = tag.hasKey("WirelessPlayerId")
             ? tag.getInteger("WirelessPlayerId")
             : -1;
-        requestedChannels = Math.max(
-            0,
-            Math.min(32, tag.getInteger("WirelessRequestedChannels")));
+        requestedChannels = Math.max(0, tag.getInteger("WirelessRequestedChannels"));
 
         if (tag.hasKey("WirelessPlayer")) {
             try {
@@ -279,46 +297,49 @@ public class TileWirelessConnector extends AENetworkTile
                 // Ignore malformed saved UUID.
             }
         }
+        leaseStatus = targetNetwork == null ? WirelessLeaseStatus.UNBOUND : WirelessLeaseStatus.CONNECTING;
     }
 
     @Override
-    public NBTTagCompound writeToNBT(NBTTagCompound tag) {
-        super.writeToNBT(tag);
+    public void saveAdditional(NBTTagCompound tag) {
+        super.saveAdditional(tag);
         if (targetNetwork != null) {
             tag.setString("WirelessTarget", targetNetwork.toString());
+        } else {
+            tag.removeTag("WirelessTarget");
         }
         tag.setInteger("WirelessPriority", priority);
         tag.setInteger("WirelessPlayerId", bindingPlayerId);
         tag.setInteger("WirelessRequestedChannels", requestedChannels);
         if (bindingPlayer != null) {
             tag.setString("WirelessPlayer", bindingPlayer.toString());
+        } else {
+            tag.removeTag("WirelessPlayer");
         }
-        return tag;
     }
 
     @Override
-    public void invalidate() {
+    public void setRemoved() {
         WirelessNetworkService.unregisterConnector(this);
         destroyRemoteConnection();
-        super.invalidate();
+        super.setRemoved();
     }
 
     @Override
-    public void onChunkUnload() {
+    public void onChunkUnloaded() {
         WirelessNetworkService.unregisterConnector(this);
         destroyRemoteConnection();
-        super.onChunkUnload();
+        super.onChunkUnloaded();
     }
 
     @Override
-    public void update() {
+    public void serverTick() {
         if (world == null || world.isRemote) {
             return;
         }
 
         if (++reconnectTicks >= 20) {
             reconnectTicks = 0;
-            WirelessNetworkService.registerConnector(this);
             syncOpenGui();
         }
     }
@@ -330,8 +351,8 @@ public class TileWirelessConnector extends AENetworkTile
 
         for (EntityPlayerMP player : world.getMinecraftServer().getPlayerList().getPlayers()) {
             Container open = player.openContainer;
-            if (open instanceof ContainerWireless
-                && ((ContainerWireless) open).getPosition().equals(pos)) {
+            if (player.world == world && open instanceof ContainerWireless container
+                && container.getPosition().equals(pos)) {
                 PacketWirelessState.send(player, pos, GuiHandler.WIRELESS_CONNECTOR);
                 PacketWirelessNetworks.send(player);
             }

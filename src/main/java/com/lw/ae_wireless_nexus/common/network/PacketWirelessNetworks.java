@@ -1,7 +1,6 @@
 package com.lw.ae_wireless_nexus.common.network;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import io.netty.buffer.ByteBuf;

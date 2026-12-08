@@ -2,14 +2,14 @@ package com.lw.ae_wireless_nexus.integration.mmce;
 
 import java.util.UUID;
 
-import appeng.api.AEApi;
-import appeng.api.exceptions.FailedConnectionException;
-import appeng.api.networking.GridFlags;
-import appeng.api.networking.IGridConnection;
-import appeng.api.networking.IGridNode;
-import appeng.me.helpers.AENetworkProxy;
-import appeng.me.helpers.IGridProxyable;
-import appeng.core.worlddata.WorldData;
+import ae2.api.features.IPlayerRegistry;
+import ae2.api.networking.GridFlags;
+import ae2.api.networking.GridHelper;
+import ae2.api.networking.IGridConnection;
+import ae2.api.networking.IGridNode;
+import ae2.api.networking.IInWorldGridNodeHost;
+import ae2.me.helpers.IGridConnectedTile;
+import com.lw.ae_wireless_nexus.ae_wireless_nexus;
 import com.lw.ae_wireless_nexus.api.WirelessEndpointState;
 import com.lw.ae_wireless_nexus.api.WirelessLocation;
 import com.lw.ae_wireless_nexus.config.WirelessConfig;
@@ -17,13 +17,14 @@ import com.lw.ae_wireless_nexus.network.WirelessLeaseStatus;
 import com.lw.ae_wireless_nexus.network.WirelessNetworkService;
 import com.lw.ae_wireless_nexus.network.WirelessRuntimeEndpoint;
 import com.lw.ae_wireless_nexus.tile.TileWirelessController;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.EnumFacing;
 import net.minecraft.world.World;
 import net.minecraft.util.text.ITextComponent;
 import net.minecraft.util.text.TextComponentTranslation;
 
+/** Optional integration for MMCE ports that expose AE2 Supergiant grid node hosts. */
 public final class MMCEWirelessEndpoint implements WirelessRuntimeEndpoint {
     private final TileEntity tile;
     private UUID targetNetwork;
@@ -39,7 +40,7 @@ public final class MMCEWirelessEndpoint implements WirelessRuntimeEndpoint {
     }
 
     public static boolean isSupported(TileEntity tile) {
-        if (tile == null || !(tile instanceof IGridProxyable)) return false;
+        if (tile == null || getNodeHost(tile) == null) return false;
         for (Class<?> type = tile.getClass(); type != null; type = type.getSuperclass()) {
             String name = type.getName();
             if (name.equals("github.kasuminova.mmce.common.tile.MEFluidInputBus")
@@ -51,6 +52,12 @@ public final class MMCEWirelessEndpoint implements WirelessRuntimeEndpoint {
                 || name.equals("github.kasuminova.mmce.common.tile.MEPatternProvider")) return true;
         }
         return false;
+    }
+
+    private static IInWorldGridNodeHost getNodeHost(TileEntity tile) {
+        if (tile instanceof IInWorldGridNodeHost host) return host;
+        World world = tile == null ? null : tile.getWorld();
+        return world == null ? null : GridHelper.getNodeHost(world, tile.getPos());
     }
 
     @Override
@@ -104,8 +111,13 @@ public final class MMCEWirelessEndpoint implements WirelessRuntimeEndpoint {
     @Override
     public IGridNode getWirelessGridNode() {
         if (!isSupported(tile)) return null;
-        AENetworkProxy proxy = ((IGridProxyable) tile).getProxy();
-        return proxy == null ? null : proxy.getNode();
+        IInWorldGridNodeHost host = getNodeHost(tile);
+        if (host instanceof IGridConnectedTile connected) return connected.getMainNode().getNode();
+        if (host != null) for (EnumFacing side : EnumFacing.values()) {
+            IGridNode node = host.getGridNode(side);
+            if (node != null) return node;
+        }
+        return null;
     }
 
     @Override
@@ -121,13 +133,11 @@ public final class MMCEWirelessEndpoint implements WirelessRuntimeEndpoint {
         bindingPlayer = playerId;
         bindingPlayerId = -1;
         World world = getWirelessEndpointWorld();
-        if (world != null && world.getMinecraftServer() != null && playerId != null) {
-            EntityPlayer online = world.getMinecraftServer().getPlayerList().getPlayerByUUID(playerId);
-            if (online != null) bindingPlayerId = WorldData.instance().playerData()
-                .getPlayerID(online.getGameProfile());
-        }
+        var registry = world == null || world.isRemote || world.getMinecraftServer() == null
+            ? null : IPlayerRegistry.getMapping(world);
+        bindingPlayerId = registry == null || playerId == null ? -1 : registry.getPlayerId(playerId);
         IGridNode node = getWirelessGridNode();
-        if (node != null && bindingPlayerId >= 0) node.setPlayerID(bindingPlayerId);
+        applyBindingPlayer();
         requestedChannels = getChannelUsage(null, node);
         leaseStatus = WirelessLeaseStatus.CONNECTING;
         tile.markDirty();
@@ -157,24 +167,50 @@ public final class MMCEWirelessEndpoint implements WirelessRuntimeEndpoint {
             destroyRemoteConnection();
             return;
         }
+        IGridNode source = getWirelessGridNode();
+        IGridNode target = controller.getWirelessGridNode();
         if (remoteConnection != null) {
-            leaseStatus = WirelessLeaseStatus.CONNECTED;
-            return;
+            if (source != null && target != null
+                && source.getConnections().contains(remoteConnection)
+                && target.getConnections().contains(remoteConnection)
+                && remoteConnection.getOtherSide(source) == target) {
+                leaseStatus = WirelessLeaseStatus.CONNECTED;
+                return;
+            }
+            destroyRemoteConnection();
         }
         try {
-            IGridNode source = getWirelessGridNode();
-            IGridNode target = controller.getProxy().getNode();
             if (source != null && target != null) {
-                if (bindingPlayerId >= 0) source.setPlayerID(bindingPlayerId);
-                remoteConnection = AEApi.instance().grid().createGridConnection(source, target);
+                applyBindingPlayer();
+                remoteConnection = GridHelper.createConnection(source, target);
                 leaseStatus = WirelessLeaseStatus.CONNECTED;
             }
-        } catch (FailedConnectionException ignored) {
+        } catch (IllegalStateException ex) {
             leaseStatus = WirelessLeaseStatus.CONNECTING;
+            ae_wireless_nexus.LOGGER.debug("MMCE endpoint {} is waiting to reconnect",
+                getWirelessEndpointKey(), ex);
         }
     }
 
+    private void applyBindingPlayer() {
+        IInWorldGridNodeHost host = getNodeHost(tile);
+        if (bindingPlayerId >= 0 && host instanceof IGridConnectedTile connected) {
+            connected.getMainNode().setOwningPlayerId(bindingPlayerId);
+        }
+        // Capability-only hosts retain their own node owner; IGridNode deliberately has no owner setter.
+    }
+
     public void validate() {
+        if (!isSupported(tile)) return;
+        World world = getWirelessEndpointWorld();
+        if (bindingPlayer != null && world != null && !world.isRemote) {
+            int playerId = IPlayerRegistry.getMapping(world).getPlayerId(bindingPlayer);
+            if (bindingPlayerId != playerId) {
+                bindingPlayerId = playerId;
+                tile.markDirty();
+            }
+        }
+        applyBindingPlayer();
         WirelessNetworkService.registerEndpoint(this);
     }
 
@@ -184,6 +220,8 @@ public final class MMCEWirelessEndpoint implements WirelessRuntimeEndpoint {
     }
 
     public void readFromNBT(NBTTagCompound tag) {
+        targetNetwork = null;
+        bindingPlayer = null;
         if (tag.hasKey("AEWirelessNexusTarget")) {
             try { targetNetwork = UUID.fromString(tag.getString("AEWirelessNexusTarget")); }
             catch (IllegalArgumentException ignored) { targetNetwork = null; }
@@ -197,8 +235,8 @@ public final class MMCEWirelessEndpoint implements WirelessRuntimeEndpoint {
         priority = Math.max(0, Math.min(
             WirelessConfig.maxEndpointPriority,
             tag.getInteger("AEWirelessNexusPriority")));
-        requestedChannels = Math.max(0, Math.min(32,
-            tag.getInteger("AEWirelessNexusRequestedChannels")));
+        requestedChannels = Math.max(0, tag.getInteger("AEWirelessNexusRequestedChannels"));
+        leaseStatus = targetNetwork == null ? WirelessLeaseStatus.UNBOUND : WirelessLeaseStatus.CONNECTING;
     }
 
     public void writeToNBT(NBTTagCompound tag) {
@@ -211,17 +249,16 @@ public final class MMCEWirelessEndpoint implements WirelessRuntimeEndpoint {
 
     private void destroyRemoteConnection() {
         if (remoteConnection != null) {
-            remoteConnection.destroy();
+            IGridConnection connection = remoteConnection;
             remoteConnection = null;
+            connection.destroy();
         }
     }
 
     private static int getChannelUsage(IGridConnection connection, IGridNode node) {
         if (node == null) return 0;
         int minimum = node.hasFlag(GridFlags.REQUIRE_CHANNEL) ? 1 : 0;
-        int maximum;
-        if (node.hasFlag(GridFlags.CANNOT_CARRY)) maximum = minimum;
-        else maximum = node.hasFlag(GridFlags.DENSE_CAPACITY) ? 32 : 8;
+        int maximum = Math.max(minimum, node.getMaxChannels());
         int used = connection == null
             ? minimum
             : Math.max(minimum, connection.getUsedChannels());
