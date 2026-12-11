@@ -35,7 +35,7 @@ public final class WirelessGridConnections {
     }
 
     /**
-     * Prevents a wireless edge from joining independent controller structures and creating an AE conflict.
+     * Prevents a wireless edge from joining conflicting controllers or security stations.
      * Existing controller nodes on the endpoint grid are accepted only when they belong to the target's
      * physical controller multiblock.
      */
@@ -51,6 +51,7 @@ public final class WirelessGridConnections {
         if (!allowedNodes.contains(target)) return false;
 
         IGrid grid = source.getGrid();
+        if (!WirelessNetworkSecurity.canMerge(grid, target.getGrid())) return false;
         if (grid == null) return true;
         return containsOnlyAllowedControllers(grid.getMachines(TileController.class), allowedNodes);
     }

@@ -5,6 +5,7 @@ import net.minecraft.inventory.Container;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.math.BlockPos;
 import com.lw.ae_wireless_nexus.network.WirelessEndpointGuiService;
+import com.lw.ae_wireless_nexus.network.WirelessNetworkService;
 import com.lw.ae_wireless_nexus.tile.TileWirelessConnector;
 import com.lw.ae_wireless_nexus.tile.TileWirelessController;
 
@@ -23,11 +24,14 @@ public final class ContainerWireless extends Container {
 
     @Override
     public boolean canInteractWith(EntityPlayer player) {
+        if (!player.world.isBlockLoaded(position)
+            || player.getDistanceSq(position) > WirelessEndpointGuiService.MAX_DISTANCE_SQ) return false;
         TileEntity tile = player.world.getTileEntity(position);
-        if (tile == null || player.getDistanceSq(position) > WirelessEndpointGuiService.MAX_DISTANCE_SQ) return false;
-        if (guiId == GuiHandler.WIRELESS_CONTROLLER) return tile instanceof TileWirelessController;
-        if (guiId == GuiHandler.WIRELESS_CONNECTOR) return tile instanceof TileWirelessConnector;
-        return guiId == GuiHandler.WIRELESS_ENDPOINT
-            && WirelessEndpointGuiService.isEndpointAt(player.world, position);
+        if (guiId == GuiHandler.WIRELESS_CONTROLLER) return tile instanceof TileWirelessController
+            && (player.world.isRemote || WirelessNetworkService.hasPermission((TileWirelessController) tile, player));
+        if (guiId != GuiHandler.WIRELESS_CONNECTOR && guiId != GuiHandler.WIRELESS_ENDPOINT) return false;
+        if (guiId == GuiHandler.WIRELESS_CONNECTOR && !(tile instanceof TileWirelessConnector)) return false;
+        return player.world.isRemote ? WirelessEndpointGuiService.isEndpointAt(player.world, position)
+            : WirelessEndpointGuiService.findAccessible(player, player.world, position) != null;
     }
 }

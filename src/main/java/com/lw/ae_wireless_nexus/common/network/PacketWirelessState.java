@@ -15,7 +15,6 @@ import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 import com.lw.ae_wireless_nexus.network.WirelessNetworkRecord;
 import com.lw.ae_wireless_nexus.network.WirelessNetworkNames;
 import com.lw.ae_wireless_nexus.network.WirelessNetworkService;
-import com.lw.ae_wireless_nexus.tile.TileWirelessConnector;
 import com.lw.ae_wireless_nexus.tile.TileWirelessController;
 import com.lw.ae_wireless_nexus.network.WirelessEndpointLookup;
 import com.lw.ae_wireless_nexus.network.WirelessRuntimeEndpoint;
@@ -33,6 +32,7 @@ public final class PacketWirelessState implements IMessage {
         State state = new State(guiId, pos, null, "", 0, 0, 0, false);
         if (tile instanceof TileWirelessController) {
             TileWirelessController controller = (TileWirelessController) tile;
+            if (!WirelessNetworkService.hasPermission(controller, player)) return;
             WirelessNetworkRecord record = WirelessNetworkService.getRecord(controller);
             if (record != null) state = new State(
                     guiId,
@@ -45,6 +45,8 @@ public final class PacketWirelessState implements IMessage {
                     record.isOnline());
         } else {
             WirelessRuntimeEndpoint connector = WirelessEndpointLookup.find(tile);
+            if (connector != null && connector.getWirelessNetworkId() != null
+                && !WirelessNetworkService.canModifyEndpoint(connector, player)) return;
             if (connector != null) state = new State(guiId, pos,
                 connector.getWirelessNetworkId(), "", 0, 0,
                 connector.getWirelessPriority(),

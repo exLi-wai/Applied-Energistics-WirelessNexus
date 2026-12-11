@@ -20,12 +20,9 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
-import appeng.api.config.SecurityPermissions;
-import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.pathing.ControllerState;
-import appeng.api.networking.security.ISecurityGrid;
 import appeng.me.GridAccessException;
 import appeng.tile.networking.TileController;
 import appeng.core.worlddata.WorldData;
@@ -363,12 +360,8 @@ public final class WirelessNetworkService {
 
     public static boolean hasPermission(TileWirelessController controller, EntityPlayer player) {
         if (controller == null || player == null) return false;
-        try {
-            ISecurityGrid security = controller.getProxy().getSecurity();
-            return security.hasPermission(player, SecurityPermissions.BUILD);
-        } catch (GridAccessException ex) {
-            return true;
-        }
+        int playerId = WorldData.instance().playerData().getPlayerID(player.getGameProfile());
+        return getSecurity(controller).hasPermission(playerId);
     }
 
     public static boolean bindConnector(TileWirelessConnector connector,
@@ -417,9 +410,9 @@ public final class WirelessNetworkService {
             return false;
         }
         TileWirelessController controller = findController(record);
-        if (controller != null && !hasPermission(controller, player)) {
-            ae_wireless_nexus.LOGGER.info("Persisted wireless bind rejected: player {} lacks permission for {}",
-                player.getName(), networkId);
+        if (controller == null || !hasPermission(controller, player)) {
+            ae_wireless_nexus.LOGGER.info("Persisted wireless bind rejected: network {} is unavailable or player {} lacks permission",
+                networkId, player.getName());
             return false;
         }
         endpoint.bindWirelessNetwork(networkId, player.getUniqueID());
@@ -567,7 +560,11 @@ public final class WirelessNetworkService {
                 requestNetwork(updatedNetwork);
                 continue;
             }
-            if (!hasPermission(target, endpoint.getWirelessBindingPlayerId())) {
+            IGridNode sourceNode = endpoint.getWirelessGridNode();
+            IGrid sourceGrid = sourceNode == null ? null : sourceNode.getGrid();
+            IGrid targetGrid = targetNode == null ? null : targetNode.getGrid();
+            WirelessNetworkSecurity security = WirelessNetworkSecurity.read(targetGrid, sourceGrid);
+            if (!security.hasPermission(endpoint.getWirelessBindingPlayerId())) {
                 endpoint.setWirelessLease(WirelessLeaseStatus.NO_PERMISSION, null);
                 SCHEDULER.forget(key);
                 continue;
@@ -580,7 +577,6 @@ public final class WirelessNetworkService {
                 continue;
             }
 
-            IGridNode sourceNode = endpoint.getWirelessGridNode();
             if (!WirelessGridConnections.canConnect(sourceNode, target)) {
                 endpoint.setWirelessLease(WirelessLeaseStatus.CONNECTING, target);
                 SCHEDULER.block(key, endpoint, targetNode, networkId);
@@ -634,13 +630,12 @@ public final class WirelessNetworkService {
         }
     }
 
-    private static boolean hasPermission(TileWirelessController controller, int playerId) {
-        if (controller == null || playerId < 0) return false;
+    private static WirelessNetworkSecurity getSecurity(TileWirelessController controller) {
+        if (controller == null || controller.getProxy() == null) return WirelessNetworkSecurity.read(null);
         try {
-            ISecurityGrid security = controller.getProxy().getSecurity();
-            return security.hasPermission(playerId, SecurityPermissions.BUILD);
+            return WirelessNetworkSecurity.read(controller.getProxy().getGrid());
         } catch (GridAccessException ex) {
-            return true;
+            return WirelessNetworkSecurity.read(null);
         }
     }
 

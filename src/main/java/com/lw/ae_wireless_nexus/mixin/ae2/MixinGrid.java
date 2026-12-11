@@ -13,6 +13,7 @@ import appeng.api.networking.IMachineSet;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.events.MENetworkBootingStatusChange;
 import appeng.api.networking.events.MENetworkEvent;
+import appeng.api.networking.events.MENetworkSecurityChange;
 import appeng.me.Grid;
 import appeng.me.MachineSet;
 import appeng.tile.networking.TileController;
@@ -51,8 +52,8 @@ public abstract class MixinGrid {
     }
 
     @Inject(method = "postEvent", at = @At("RETURN"), remap = false)
-    private void aeWirelessNexus$pathStatusChanged(MENetworkEvent event, CallbackInfoReturnable<MENetworkEvent> cir) {
-        if (event instanceof MENetworkBootingStatusChange) {
+    private void aeWirelessNexus$networkStatusChanged(MENetworkEvent event, CallbackInfoReturnable<MENetworkEvent> cir) {
+        if (event instanceof MENetworkBootingStatusChange || event instanceof MENetworkSecurityChange) {
             WirelessNetworkService.onGridPathChanged((IGrid) (Object) this);
         }
     }

@@ -26,11 +26,13 @@ public final class GuiHandler implements IGuiHandler {
         if ((id == WIRELESS_CONTROLLER && !(tile instanceof TileWirelessController))
             || (id == WIRELESS_CONNECTOR && !(tile instanceof TileWirelessConnector))
             || (id == WIRELESS_ENDPOINT && !WirelessEndpointGuiService.isEndpointAt(world, pos))) return null;
+        ContainerWireless container = new ContainerWireless(id, pos);
+        if (!container.canInteractWith(player)) return null;
         if (player instanceof EntityPlayerMP) {
             PacketWirelessNetworks.send((EntityPlayerMP) player);
             PacketWirelessState.send((EntityPlayerMP) player, pos, id);
         }
-        return new ContainerWireless(id, pos);
+        return container;
     }
 
     @Override
